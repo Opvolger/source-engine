@@ -49,6 +49,7 @@ ConVar gl_swaplimit_mt( "gl_swaplimit_mt", "3");
 ConVar gl_disable_forced_vsync( "gl_disable_forced_vsync", "0" );
 ConVar gl_swaptear( "gl_swaptear", "1" );
 ConVar gl_finish( "gl_finish", "0" );
+ConVar sdl_fullscreen_scaled( "sdl_fullscreen_scaled", "1", FCVAR_ARCHIVE, "On Wayland, go fullscreen with a buffer of the game resolution that the compositor (or the display controller) scales, instead of a desktop sized window that the game blits into." );
 
 ConVar sdl_double_click_size( "sdl_double_click_size", "2" );
 ConVar sdl_double_click_time( "sdl_double_click_time", "400" );
@@ -1468,6 +1469,10 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 	SDL_DisplayMode mode;
 	int displayIndex = sdl_displayindex.GetInt();
 
+	const char *pVideoDriver = SDL_GetCurrentVideoDriver();
+	const bool bScaledFullScreen = bFullScreen && sdl_fullscreen_scaled.GetBool() &&
+		pVideoDriver && !strcmp( pVideoDriver, "wayland" );
+
 	if ( bFullScreen )
 	{
 		if ( SDL_GetDesktopDisplayMode( displayIndex, &mode ) != 0 )
@@ -1477,6 +1482,14 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 		}
 
 		mode.format = (Uint32)SDL_PIXELFORMAT_RGBX8888;
+
+		if ( bScaledFullScreen )
+		{
+			// SDL emulates this mode on Wayland with a viewport: the window and the
+			// mouse coordinates stay at the game resolution.
+			mode.w = nWidth;
+			mode.h = nHeight;
+		}
 
 		m_flMouseXScale = ( float )nWidth / ( float )mode.w;
 		m_flMouseYScale = ( float )nHeight / ( float )mode.h;
@@ -1532,7 +1545,7 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 			sdl_displayindex_fullscreen.SetValue( -1 );
 		}
 
-		SDL_SetWindowFullscreen( m_Window, bFullScreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0 );
+		SDL_SetWindowFullscreen( m_Window, bFullScreen ? ( bScaledFullScreen ? SDL_WINDOW_FULLSCREEN : SDL_WINDOW_FULLSCREEN_DESKTOP ) : 0 );
 
 		m_bFullScreen = bFullScreen;
 	}
